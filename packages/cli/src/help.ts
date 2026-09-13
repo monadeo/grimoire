@@ -33,7 +33,7 @@ export const HELP = `grimoire ${VERSION} — documentation retrieval for AI agen
   grimoire staff urls <product|id> [--state <crawl state>] [--limit 50] [--json]
   grimoire staff create <url> --product <name> (--rolling | --fixed <version> | --npm <pkg> | --pypi <pkg> | --github <owner/repo> [--tag-pattern <regex>]) [--include <pattern>]... [--exclude <pattern>]...
   grimoire staff upload <product|id> <page-url> <file.html>
-  grimoire staff recrawl <product|id> [--failed] | index <product|id> [--priority 0-10] | purge <product|id> --yes
+  grimoire staff recrawl <product|id> [--failed] | index <product|id> [--priority 0-10] | drop-version <product> <version> | purge <product|id> --yes
   grimoire mcp [--http]        prints the command that starts the MCP server
   grimoire help | --help | -h
   grimoire version | --version | -v

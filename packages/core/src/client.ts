@@ -23,6 +23,7 @@ export type UserGrantOut = Schemas["UserGrantOut"];
 export type TokenMinted = Schemas["TokenMinted"];
 export type SourceDetailOut = Schemas["SourceDetailOut"];
 export type SourceScopeIn = Schemas["SourceScopeIn"];
+export type VersionDropOut = Schemas["VersionDropOut"];
 export type PurgeOut = Schemas["PurgeOut"];
 export type FrontierUrlOut = Schemas["FrontierUrlOut"];
 export type SourceCreateIn = Schemas["SourceCreateIn"];
@@ -237,6 +238,13 @@ export class GrimoireClient {
       method: "PUT",
       body: JSON.stringify({ url, html }),
     });
+  }
+
+  dropVersion(product: string, version: string): Promise<VersionDropOut> {
+    return this.request<VersionDropOut>(
+      `/v1/staff/products/${encodeURIComponent(product)}/versions/${encodeURIComponent(version)}`,
+      { method: "DELETE" },
+    );
   }
 
   indexSource(sourceId: string, opts: { priority?: number } = {}): Promise<JobOut> {

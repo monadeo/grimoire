@@ -253,6 +253,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staff/products/{product}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Drop Version
+         * @description Remove one version label and its chunks. A source that relabelled its
+         *     pages leaves the old label behind, holding a copy of the same pages.
+         */
+        delete: operations["drop_version_v1_staff_products__product__versions__version__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff/rerank-eval": {
         parameters: {
             query?: never;
@@ -905,6 +926,12 @@ export interface components {
             sitemap_url?: string | null;
             /** Status */
             status: string;
+            /**
+             * Version Mode
+             * @default latest
+             * @enum {string}
+             */
+            version_mode: "latest" | "all";
             /** Versions */
             versions: string[];
         };
@@ -968,6 +995,8 @@ export interface components {
             sitemap_url?: string | null;
             /** Status */
             status?: ("active" | "disabled") | null;
+            /** Version Mode */
+            version_mode?: ("latest" | "all") | null;
             version_rule?: components["schemas"]["VersionRule"] | null;
             /** Version Scheme */
             version_scheme?: ("semver" | "date" | "rolling") | null;
@@ -1066,6 +1095,15 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionDropOut */
+        VersionDropOut: {
+            /** Chunks Deleted */
+            chunks_deleted: number;
+            /** Product */
+            product: string;
+            /** Version */
+            version: string;
         };
         /** VersionOut */
         VersionOut: {
@@ -1588,6 +1626,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_version_v1_staff_products__product__versions__version__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDropOut"];
                 };
             };
             /** @description Validation Error */

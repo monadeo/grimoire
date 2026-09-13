@@ -746,6 +746,13 @@ components:
         status:
           title: Status
           type: string
+        version_mode:
+          default: latest
+          enum:
+          - latest
+          - all
+          title: Version Mode
+          type: string
         versions:
           items:
             type: string
@@ -904,6 +911,14 @@ components:
             type: string
           - type: 'null'
           title: Status
+        version_mode:
+          anyOf:
+          - enum:
+            - latest
+            - all
+            type: string
+          - type: 'null'
+          title: Version Mode
         version_rule:
           anyOf:
           - $ref: '#/components/schemas/VersionRule'
@@ -1090,6 +1105,23 @@ components:
       - msg
       - type
       title: ValidationError
+      type: object
+    VersionDropOut:
+      properties:
+        chunks_deleted:
+          title: Chunks Deleted
+          type: integer
+        product:
+          title: Product
+          type: string
+        version:
+          title: Version
+          type: string
+      required:
+      - product
+      - version
+      - chunks_deleted
+      title: VersionDropOut
       type: object
     VersionOut:
       properties:
@@ -1626,6 +1658,42 @@ paths:
       security:
       - HTTPBearer: []
       summary: Reject Job
+  /v1/staff/products/{product}/versions/{version}:
+    delete:
+      description: 'Remove one version label and its chunks. A source that relabelled
+        its
+
+        pages leaves the old label behind, holding a copy of the same pages.'
+      operationId: drop_version_v1_staff_products__product__versions__version__delete
+      parameters:
+      - in: path
+        name: product
+        required: true
+        schema:
+          title: Product
+          type: string
+      - in: path
+        name: version
+        required: true
+        schema:
+          title: Version
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionDropOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      security:
+      - HTTPBearer: []
+      summary: Drop Version
   /v1/staff/rerank-eval:
     post:
       operationId: rerank_eval_v1_staff_rerank_eval_post

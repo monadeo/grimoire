@@ -94,6 +94,7 @@ These need a staff account.
 | `grimoire staff upload <product\|id> <page-url> <file.html>` | Store one fetched page for an upload source; `staff recrawl` then processes what was uploaded |
 | `grimoire staff recrawl <product\|id> [--failed]` | Fetch the site again. `--failed` fetches only the pages that failed last time and leaves the rest untouched |
 | `grimoire staff index <product\|id> [--priority 0-10]` | Queue an index run over the stored crawl, no fetching. Lower priority runs first; index work sits at 10 by default |
+| `grimoire staff drop-version <product> <version>` | Remove one version label and its chunks, for a label a relabelled source left behind. Refuses the last one |
 | `grimoire staff purge <product\|id> --yes` | Delete a source and everything indexed from it |
 | `grimoire staff users [--json]` | Access grants |
 | `grimoire staff grant <subject> --name "..." [--staff on\|off]` | Grant access, and optionally make the account staff |
