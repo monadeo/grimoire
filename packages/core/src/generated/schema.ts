@@ -366,7 +366,8 @@ export interface paths {
         /**
          * List Frontier
          * @description The crawl state of a source's URLs, newest failures first: which
-         *     pages failed and why.
+         *     pages failed and why. `offset` skips rows already listed, so a frontier
+         *     longer than one page is read in full.
          */
         get: operations["list_frontier_v1_staff_sources__source_id__frontier_get"];
         put?: never;
@@ -1859,6 +1860,7 @@ export interface operations {
             query?: {
                 status?: string | null;
                 limit?: number;
+                offset?: number;
             };
             header?: never;
             path: {

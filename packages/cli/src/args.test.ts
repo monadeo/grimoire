@@ -101,6 +101,14 @@ describe("intFlag", () => {
       "--window must be between 0 and 5",
     );
   });
+
+  it("enforces a minimum alone when no maximum is given", () => {
+    expect(intFlag(parseArgs(["--offset", "0"]), "offset", { min: 0 })).toBe(0);
+    expect(intFlag(parseArgs(["--offset", "5000"]), "offset", { min: 0 })).toBe(5000);
+    expect(() => intFlag(parseArgs(["--page", "0"]), "page", { min: 1 })).toThrow(
+      "--page must be at least 1",
+    );
+  });
 });
 
 describe("requireFlagOneOf (report --verdict)", () => {

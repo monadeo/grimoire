@@ -219,10 +219,14 @@ export class GrimoireClient {
     });
   }
 
-  listFrontier(sourceId: string, filter: { status?: string; limit?: number } = {}): Promise<FrontierUrlOut[]> {
+  listFrontier(
+    sourceId: string,
+    filter: { status?: string; limit?: number; offset?: number } = {},
+  ): Promise<FrontierUrlOut[]> {
     const params = new URLSearchParams();
     if (filter.status) params.set("status", filter.status);
     if (filter.limit !== undefined) params.set("limit", String(filter.limit));
+    if (filter.offset !== undefined) params.set("offset", String(filter.offset));
     const query = params.toString();
     return this.request<FrontierUrlOut[]>(
       `/v1/staff/sources/${encodeURIComponent(sourceId)}/frontier${query ? `?${query}` : ""}`,

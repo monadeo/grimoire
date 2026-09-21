@@ -1860,7 +1860,9 @@ paths:
     get:
       description: 'The crawl state of a source''s URLs, newest failures first: which
 
-        pages failed and why.'
+        pages failed and why. `offset` skips rows already listed, so a frontier
+
+        longer than one page is read in full.'
       operationId: list_frontier_v1_staff_sources__source_id__frontier_get
       parameters:
       - in: path
@@ -1886,6 +1888,14 @@ paths:
           maximum: 500
           minimum: 1
           title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
           type: integer
       responses:
         '200':

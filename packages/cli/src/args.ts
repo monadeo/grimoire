@@ -65,13 +65,16 @@ export function requirePositional(parsed: ParsedArgs, index: number, usage: stri
 export function intFlag(
   parsed: ParsedArgs,
   name: string,
-  range?: { min: number; max: number },
+  range?: { min: number; max?: number },
 ): number | undefined {
   const raw = parsed.flags[name]?.[0];
   if (raw === undefined) return undefined;
   const value = Number(raw);
   if (!Number.isInteger(value)) throw new UsageError(`Flag --${name} must be an integer`);
-  if (range && (value < range.min || value > range.max)) {
+  if (range && range.max === undefined && value < range.min) {
+    throw new UsageError(`Flag --${name} must be at least ${range.min}`);
+  }
+  if (range && range.max !== undefined && (value < range.min || value > range.max)) {
     throw new UsageError(`Flag --${name} must be between ${range.min} and ${range.max}`);
   }
   return value;
