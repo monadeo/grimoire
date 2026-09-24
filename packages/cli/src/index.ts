@@ -5,6 +5,7 @@ import {
   GrimoireClient,
   ApiError,
   browserLogin,
+  pasteLogin,
   fetchAuthConfig,
   clearSession,
   readSession,
@@ -28,24 +29,18 @@ import { runConfig } from "./commands/config.js";
 import { runUpdate } from "./commands/update.js";
 import { offerSkillLinks, runUpdateSkill } from "./commands/skill.js";
 import { submissionFromArgs } from "./commands/ingest.js";
+import { askForCode, isRemoteSession } from "./login.js";
 import { notifyIfOutdated, refreshUpdateState } from "./updatecheck.js";
 
-// The authorization URL is always printed so a user on a headless or remote
-// machine can open it elsewhere; the browser launch is the default convenience.
-function loginOpener(launchBrowser: boolean): (url: string) => void {
-  return (url: string): void => {
-    process.stdout.write(`${url}\n`);
-    if (!launchBrowser) {
-      process.stderr.write("Open the URL above in a browser to log in; waiting for the callback…\n");
-      return;
-    }
-    const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
-    try {
-      execFileSync(cmd, [url], { stdio: "ignore" });
-    } catch {
-      process.stderr.write("Could not open a browser; open the URL above manually.\n");
-    }
-  };
+// The authorization URL is always printed, in case the browser does not open.
+function openLoginUrl(url: string): void {
+  process.stdout.write(`${url}\n`);
+  const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
+  try {
+    execFileSync(cmd, [url], { stdio: "ignore" });
+  } catch {
+    process.stderr.write("Could not open a browser; open the URL above manually.\n");
+  }
 }
 
 function parseSourceFlags(values: string[] | undefined): SourcePin[] {
@@ -217,9 +212,14 @@ async function main(argv: string[]): Promise<number> {
       process.stdout.write(`${VERSION}\n`);
       return EXIT.ok;
     case "login": {
-      const launch = !args.bools.has("no-launch-browser");
-      process.stderr.write(launch ? "Opening your browser to log in…\n" : "Login URL:\n");
-      await browserLogin(loadGlobalConfig().apiBaseUrl, loginOpener(launch));
+      const apiBase = loadGlobalConfig().apiBaseUrl;
+      if (isRemoteSession(process.env) || args.bools.has("no-launch-browser")) {
+        process.stderr.write("Open this URL in a browser on any machine to log in:\n");
+        await pasteLogin(apiBase, (url) => process.stdout.write(`${url}\n`), askForCode);
+      } else {
+        process.stderr.write("Opening your browser to log in…\n");
+        await browserLogin(apiBase, openLoginUrl);
+      }
       process.stdout.write(`Logged in as ${await describeIdentity(new GrimoireClient())}\n`);
       return EXIT.ok;
     }

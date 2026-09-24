@@ -206,8 +206,7 @@ export async function browserLogin(
   timeoutMs = 300_000,
 ): Promise<void> {
   const config = await fetchAuthConfig(apiBase);
-  const verifier = base64url(randomBytes(32));
-  const challenge = base64url(createHash("sha256").update(verifier).digest());
+  const { verifier, challenge } = pkcePair();
   const state = base64url(randomBytes(16));
 
   const code = await new Promise<string>((resolve, reject) => {
@@ -240,16 +239,46 @@ export async function browserLogin(
     bindCallback(server, config.redirect_urls)
       .then((redirectBase) => {
         timer = setTimeout(() => finish({ error: new Error("Login timed out") }), timeoutMs);
-        const authorize = new URL(`${config.supabase_url.replace(/\/+$/, "")}/auth/v1/authorize`);
-        authorize.searchParams.set("provider", config.oauth_provider);
-        authorize.searchParams.set("redirect_to", `${redirectBase.replace(/\/+$/, "")}/${state}`);
-        authorize.searchParams.set("code_challenge", challenge);
-        authorize.searchParams.set("code_challenge_method", "s256");
-        openBrowser(authorize.toString());
+        openBrowser(authorizeUrl(config, `${redirectBase.replace(/\/+$/, "")}/${state}`, challenge));
       })
       .catch((err: Error) => finish({ error: err }));
   });
 
+  await completeLogin(config, code, verifier);
+}
+
+// A machine whose browser runs elsewhere, such as a CLI over SSH, cannot
+// receive the loopback callback. The browser lands on the API's code page
+// instead, and the user pastes the code shown there. The code alone is
+// useless: the PKCE verifier never leaves this process.
+export async function pasteLogin(
+  apiBase: string,
+  show: (url: string) => void,
+  readCode: () => Promise<string>,
+): Promise<void> {
+  const config = await fetchAuthConfig(apiBase);
+  const { verifier, challenge } = pkcePair();
+  show(authorizeUrl(config, `${apiBase.replace(/\/+$/, "")}/v1/auth/code`, challenge));
+  const code = (await readCode()).trim();
+  if (!code) throw new Error("Login failed: no code pasted");
+  await completeLogin(config, code, verifier);
+}
+
+function pkcePair(): { verifier: string; challenge: string } {
+  const verifier = base64url(randomBytes(32));
+  return { verifier, challenge: base64url(createHash("sha256").update(verifier).digest()) };
+}
+
+function authorizeUrl(config: AuthConfig, redirectTo: string, challenge: string): string {
+  const authorize = new URL(`${config.supabase_url.replace(/\/+$/, "")}/auth/v1/authorize`);
+  authorize.searchParams.set("provider", config.oauth_provider);
+  authorize.searchParams.set("redirect_to", redirectTo);
+  authorize.searchParams.set("code_challenge", challenge);
+  authorize.searchParams.set("code_challenge_method", "s256");
+  return authorize.toString();
+}
+
+async function completeLogin(config: AuthConfig, code: string, verifier: string): Promise<void> {
   const tokens = await gotrueToken(config.supabase_url, config.supabase_anon_key, "pkce", {
     auth_code: code,
     code_verifier: verifier,

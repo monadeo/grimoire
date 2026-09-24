@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { get as httpGet } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { browserLogin, fetchAuthConfig, gotrueToken, readSession } from "./auth.js";
+import { browserLogin, fetchAuthConfig, gotrueToken, pasteLogin, readSession } from "./auth.js";
 import { ApiError } from "./errors.js";
 
 let dir: string;
@@ -118,6 +118,44 @@ describe("browserLogin (PKCE)", () => {
       void hit(`${callback}?error=access_denied&error_description=denied`);
     };
     await expect(browserLogin("https://api.test", openBrowser, 10_000)).rejects.toThrow(/denied/);
+    expect(readSession()).toBeUndefined();
+  });
+});
+
+describe("pasteLogin (a terminal whose browser runs elsewhere)", () => {
+  it("sends the browser to the API's code page and exchanges the pasted code with its own verifier", async () => {
+    const exchanges: Record<string, string>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        if (String(url).endsWith("/v1/auth/config")) return jsonResponse(200, CONFIG);
+        exchanges.push(JSON.parse(String(init?.body)) as Record<string, string>);
+        return jsonResponse(200, { access_token: "at", refresh_token: "rt", expires_in: 3600 });
+      }),
+    );
+    let shown = "";
+    await pasteLogin(
+      "https://api.test/",
+      (url) => {
+        shown = url;
+      },
+      async () => "  pasted-code \n",
+    );
+
+    const parsed = new URL(shown);
+    expect(parsed.searchParams.get("redirect_to")).toBe("https://api.test/v1/auth/code");
+    expect(exchanges).toHaveLength(1);
+    expect(exchanges[0].auth_code).toBe("pasted-code");
+    const challenge = createHash("sha256").update(exchanges[0].code_verifier).digest("base64url");
+    expect(parsed.searchParams.get("code_challenge")).toBe(challenge);
+    expect(readSession()).toEqual({ refresh_token: "rt", supabase_url: "https://sb.test", supabase_anon_key: "anon" });
+  });
+
+  it("refuses an empty paste without calling the token endpoint", async () => {
+    const calls = vi.fn(async () => jsonResponse(200, CONFIG));
+    vi.stubGlobal("fetch", calls);
+    await expect(pasteLogin("https://api.test", () => undefined, async () => "   ")).rejects.toThrow(/no code/);
+    expect(calls).toHaveBeenCalledTimes(1);
     expect(readSession()).toBeUndefined();
   });
 });

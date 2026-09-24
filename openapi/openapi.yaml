@@ -1272,6 +1272,50 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
           description: Successful Response
       summary: Healthz
+  /v1/auth/code:
+    get:
+      description: The login code for a terminal that cannot receive the callback
+        itself.
+      operationId: auth_code_page_v1_auth_code_get
+      parameters:
+      - in: query
+        name: code
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+      - in: query
+        name: error
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+      - in: query
+        name: error_description
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Description
+      responses:
+        '200':
+          content:
+            text/html:
+              schema:
+                type: string
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Auth Code Page
   /v1/auth/config:
     get:
       operationId: auth_config_v1_auth_config_get

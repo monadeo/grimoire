@@ -12,6 +12,7 @@ export {
 } from "./config.js";
 export {
   browserLogin,
+  pasteLogin,
   tokenClaims,
   fetchAuthConfig,
   gotrueToken,

@@ -23,8 +23,8 @@ grimoire setup claude-code   # wire the MCP server and the skill into your agent
 
 Login is OAuth Authorization Code with PKCE through Supabase Auth. It always prints the
 sign-on URL, opens it in your browser, and keeps a refresh token in
-`~/.config/grimoire/credentials.json` (mode 0600). `--no-launch-browser` only prints the
-URL, for headless or remote machines. CI can set `GRIMOIRE_AUTH_TOKEN` with a machine
+`~/.config/grimoire/credentials.json` (mode 0600). Over SSH, or with `--no-launch-browser`,
+it opens no browser: open the URL on any machine, sign in, and paste the code the page shows. CI can set `GRIMOIRE_AUTH_TOKEN` with a machine
 token instead of logging in. `GRIMOIRE_API_URL` overrides the API origin.
 
 ## Access
