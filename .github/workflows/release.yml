@@ -51,19 +51,21 @@ jobs:
         id: tarball
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          TARBALL=""
           # The registry can lag several minutes behind a successful publish
-          # (0.4.0 needed more than 75 s): poll up to ~10 minutes.
+          # (0.4.0 needed more than 75 s), and it lists a version before its
+          # tarball downloads (0.19.15 answered 404 for minutes): poll until
+          # the tarball itself arrives, up to ~10 minutes.
           for attempt in $(seq 1 30); do
-            TARBALL=$(npm view "@monadeo.com/grimoire-cli@${VERSION}" dist.tarball 2>/dev/null) && [ -n "$TARBALL" ] && break
-            echo "Registry not ready (attempt $attempt); retrying in 20s..."
+            TARBALL=$(npm view "@monadeo.com/grimoire-cli@${VERSION}" dist.tarball 2>/dev/null) \
+              && [ -n "$TARBALL" ] && curl -fsSL "$TARBALL" -o cli.tgz && break
+            rm -f cli.tgz
+            echo "Tarball not ready (attempt $attempt); retrying in 20s..."
             sleep 20
           done
-          if [ -z "$TARBALL" ]; then
-            echo "::error::Could not resolve the published tarball for @monadeo.com/grimoire-cli@${VERSION}."
+          if [ ! -s cli.tgz ]; then
+            echo "::error::Could not download the published tarball for @monadeo.com/grimoire-cli@${VERSION}."
             exit 1
           fi
-          curl -fsSL "$TARBALL" -o cli.tgz
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "sha256=$(shasum -a 256 cli.tgz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
