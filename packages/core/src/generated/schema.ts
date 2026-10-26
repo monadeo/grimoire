@@ -472,11 +472,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Tokens */
+        get: operations["list_tokens_v1_staff_tokens_get"];
         put?: never;
         /** Mint Token */
         post: operations["mint_token_v1_staff_tokens_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Token
+         * @description Revoking takes staff membership with it, as it does for an account.
+         */
+        delete: operations["revoke_token_v1_staff_tokens__token_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1078,6 +1099,27 @@ export interface components {
             quota_per_day: number;
             /** Token */
             token: string;
+        };
+        /** TokenOut */
+        TokenOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Staff */
+            is_staff: boolean;
+            /** Name */
+            name: string;
+            /** Quota Per Day */
+            quota_per_day: number;
+            /** Revoked At */
+            revoked_at: string | null;
         };
         /** UserGrantIn */
         UserGrantIn: {
@@ -2044,6 +2086,26 @@ export interface operations {
             };
         };
     };
+    list_tokens_v1_staff_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"][];
+                };
+            };
+        };
+    };
     mint_token_v1_staff_tokens_post: {
         parameters: {
             query?: never;
@@ -2064,6 +2126,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenMinted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_token_v1_staff_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
                 };
             };
             /** @description Validation Error */

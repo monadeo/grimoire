@@ -22,7 +22,7 @@ import {
 } from "@monadeo.com/grimoire-core";
 import { parseArgs, requirePositional, requireFlagOneOf, intFlag, UsageError, type ParsedArgs } from "./args.js";
 import { COMMAND_FLAGS, HELP, VERSION } from "./help.js";
-import { printResults, printCompact, printTimings, describeError, EXIT } from "./output.js";
+import { printResults, printCompact, printTimings, describeError, describeToken, tokenSetup, EXIT } from "./output.js";
 import { runSetup } from "./commands/setup.js";
 import { runInit } from "./commands/init.js";
 import { runConfig } from "./commands/config.js";
@@ -395,7 +395,7 @@ async function main(argv: string[]): Promise<number> {
       }
       case "staff": {
         const usage =
-          'Usage: grimoire staff queue [--json] | approve <job_id> | reject <job_id> --reason "..." | users [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject> | token <name> --quota <per-day> | jobs [--source <s>] [--state <st>] [--kind <k>] [--limit n] | workers [--json] | cancel <job_id> | urls <s> [--state st] [--limit n] [--offset n] | create <url> --product <p> (--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]) | upload <s> <page-url> <file.html> | source <s> [--watch] [--include p]... [--exclude p]... [--status active|disabled] [--markdown on|off] [--selector css|none] [--executor worker|queue] [--rate-delay s] [--sitemap url|none] [--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]] | recrawl <s> [--failed] | index <s> [--priority 0-10] | drop-version <product> <version> | purge <s> --yes';
+          'Usage: grimoire staff queue [--json] | approve <job_id> | reject <job_id> --reason "..." | users [<name>] [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject> | token <name> --quota <per-day> | revoke-token <id> | jobs [--source <s>] [--state <st>] [--kind <k>] [--limit n] | workers [--json] | cancel <job_id> | urls <s> [--state st] [--limit n] [--offset n] | create <url> --product <p> (--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]) | upload <s> <page-url> <file.html> | source <s> [--watch] [--include p]... [--exclude p]... [--status active|disabled] [--markdown on|off] [--selector css|none] [--executor worker|queue] [--rate-delay s] [--sitemap url|none] [--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]] | recrawl <s> [--failed] | index <s> [--priority 0-10] | drop-version <product> <version> | purge <s> --yes';
         const [action, jobId] = args.positionals;
         if (action === "token") {
           const quota = intFlag(args, "quota", { min: 1, max: 1_000_000 });
@@ -403,6 +403,7 @@ async function main(argv: string[]): Promise<number> {
           const minted = await client.mintToken(jobId, quota);
           // The plain token is shown exactly once; the server keeps only its hash.
           process.stderr.write(`token ${minted.id}  ${minted.name}  quota ${minted.quota_per_day}/day — shown once, store it now\n`);
+          process.stderr.write(`setup for its holder:\n${tokenSetup(minted.token)}\n`);
           process.stdout.write(`${minted.token}\n`);
           return EXIT.ok;
         }
@@ -535,9 +536,21 @@ async function main(argv: string[]): Promise<number> {
           return EXIT.ok;
         }
         if (action === "users") {
-          const users = await client.listUsers();
-          if (json) process.stdout.write(JSON.stringify(users, null, 2) + "\n");
-          else for (const u of users) process.stdout.write(`${u.subject}  ${u.status}  ${u.is_staff ? "staff" : "user"}  ${u.name}  by ${u.granted_by}\n`);
+          const [allUsers, allTokens] = await Promise.all([client.listUsers(), client.listTokens()]);
+          // One name, subject or token id narrows the listing to that holder.
+          const users = jobId ? allUsers.filter((u) => u.name === jobId || u.subject === jobId) : allUsers;
+          const tokens = jobId
+            ? allTokens.filter((t) => t.name === jobId || t.id === jobId || `mt:${t.id}` === jobId)
+            : allTokens;
+          if (jobId && users.length === 0 && tokens.length === 0) {
+            process.stderr.write(`no account or token named ${jobId}\n`);
+            return EXIT.notFound;
+          }
+          if (json) process.stdout.write(JSON.stringify({ users, tokens }, null, 2) + "\n");
+          else {
+            for (const u of users) process.stdout.write(`${u.subject}  ${u.status}  ${u.is_staff ? "staff" : "user"}  ${u.name}  by ${u.granted_by}\n`);
+            for (const t of tokens) process.stdout.write(`${describeToken(t)}\n`);
+          }
           return EXIT.ok;
         }
         if (action === "grant") {
@@ -553,6 +566,12 @@ async function main(argv: string[]): Promise<number> {
           if (!jobId) throw new UsageError(usage);
           const revoked = await client.revokeUser(jobId);
           process.stdout.write(`${revoked.subject}  ${revoked.status}\n`);
+          return EXIT.ok;
+        }
+        if (action === "revoke-token") {
+          if (!jobId) throw new UsageError(usage);
+          const revoked = await client.revokeToken(jobId.replace(/^mt:/, ""));
+          process.stdout.write(`${describeToken(revoked)}\n`);
           return EXIT.ok;
         }
         if (action === "queue") {

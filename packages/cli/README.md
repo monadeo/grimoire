@@ -96,10 +96,11 @@ These need a staff account.
 | `grimoire staff index <product\|id> [--priority 0-10]` | Queue an index run over the stored crawl, no fetching. Lower priority runs first; index work sits at 10 by default |
 | `grimoire staff drop-version <product> <version>` | Remove one version label and its chunks, for a label a relabelled source left behind. Refuses the last one |
 | `grimoire staff purge <product\|id> --yes` | Delete a source and everything indexed from it |
-| `grimoire staff users [--json]` | Access grants |
+| `grimoire staff users [<name>] [--json]` | Access grants and machine tokens; a name, subject or token id lists only that one |
 | `grimoire staff grant <subject> --name "..." [--staff on\|off]` | Grant access, and optionally make the account staff |
 | `grimoire staff revoke <subject>` | Revoke access |
-| `grimoire staff token <name> --quota <per-day>` | Mint a machine token, shown once |
+| `grimoire staff token <name> --quota <per-day>` | Mint a machine token, shown once, with the commands its holder runs to set it up |
+| `grimoire staff revoke-token <id>` | Revoke a machine token |
 
 `--markdown on` makes a source use the markdown its own site publishes (the "Copy page"
 button) instead of a browser crawl. `--include` and `--exclude` take a substring, or a

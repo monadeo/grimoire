@@ -1,4 +1,4 @@
-import type { ApiError, SearchResponse, SearchResult } from "@monadeo.com/grimoire-core";
+import type { ApiError, SearchResponse, SearchResult, TokenOut } from "@monadeo.com/grimoire-core";
 
 // Exit codes documented for scripting (clients spec).
 export const EXIT = { ok: 0, apiError: 1, authRequired: 2, quota: 3, notFound: 4 } as const;
@@ -67,4 +67,19 @@ export function describeError(err: ApiError): string {
         ? JSON.stringify(err.body)
         : "";
   return `error: ${err.code}${detail ? ` — ${detail}` : ""}`;
+}
+
+// `staff users` prints a token as `mt:<id>`, the subject the server meters and grants it under.
+export function describeToken(t: TokenOut): string {
+  const state = t.revoked_at ? "revoked" : "active";
+  return `mt:${t.id}  ${state}  ${t.is_staff ? "staff" : "token"}  ${t.name}  ${t.quota_per_day}/day  ${t.created_at.slice(0, 10)}`;
+}
+
+export function tokenSetup(token: string): string {
+  return [
+    "  npm install -g @monadeo.com/grimoire-cli",
+    `  grimoire config auth-token ${token}`,
+    "  grimoire setup claude-code   # or cursor, windsurf, codex",
+    "  grimoire whoami",
+  ].join("\n");
 }

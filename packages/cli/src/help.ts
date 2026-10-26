@@ -22,8 +22,8 @@ export const HELP = `grimoire ${VERSION} — documentation retrieval for AI agen
                         [--include <pattern>]... [--exclude <pattern>]... [--watch]
   grimoire jobs <job_id> [--watch]
   grimoire staff queue [--json] | approve <job_id> | reject <job_id> --reason "..."
-  grimoire staff users [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject>
-  grimoire staff token <name> --quota <per-day>
+  grimoire staff users [<name>] [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject>
+  grimoire staff token <name> --quota <per-day> | revoke-token <id>
   grimoire staff jobs [--source <product|id>] [--state <state>] [--kind <kind>] [--limit 50] [--json]
   grimoire staff workers [--json]
   grimoire staff cancel <job_id>

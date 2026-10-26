@@ -1036,6 +1036,40 @@ components:
       - quota_per_day
       title: TokenMinted
       type: object
+    TokenOut:
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        is_staff:
+          title: Is Staff
+          type: boolean
+        name:
+          title: Name
+          type: string
+        quota_per_day:
+          title: Quota Per Day
+          type: integer
+        revoked_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Revoked At
+      required:
+      - id
+      - name
+      - quota_per_day
+      - is_staff
+      - created_at
+      - revoked_at
+      title: TokenOut
+      type: object
     UserGrantIn:
       properties:
         name:
@@ -2085,6 +2119,21 @@ paths:
       - HTTPBearer: []
       summary: Recrawl Source
   /v1/staff/tokens:
+    get:
+      operationId: list_tokens_v1_staff_tokens_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/TokenOut'
+                title: Response List Tokens V1 Staff Tokens Get
+                type: array
+          description: Successful Response
+      security:
+      - HTTPBearer: []
+      summary: List Tokens
     post:
       operationId: mint_token_v1_staff_tokens_post
       requestBody:
@@ -2109,6 +2158,34 @@ paths:
       security:
       - HTTPBearer: []
       summary: Mint Token
+  /v1/staff/tokens/{token_id}:
+    delete:
+      description: Revoking takes staff membership with it, as it does for an account.
+      operationId: revoke_token_v1_staff_tokens__token_id__delete
+      parameters:
+      - in: path
+        name: token_id
+        required: true
+        schema:
+          format: uuid
+          title: Token Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      security:
+      - HTTPBearer: []
+      summary: Revoke Token
   /v1/staff/users:
     get:
       operationId: list_users_v1_staff_users_get

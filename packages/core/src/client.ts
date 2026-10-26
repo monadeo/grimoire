@@ -21,6 +21,7 @@ export type WorkerOut = Schemas["WorkerOut"];
 export type MeOut = Schemas["MeOut"];
 export type UserGrantOut = Schemas["UserGrantOut"];
 export type TokenMinted = Schemas["TokenMinted"];
+export type TokenOut = Schemas["TokenOut"];
 export type SourceDetailOut = Schemas["SourceDetailOut"];
 export type SourceScopeIn = Schemas["SourceScopeIn"];
 export type VersionDropOut = Schemas["VersionDropOut"];
@@ -210,6 +211,14 @@ export class GrimoireClient {
       method: "POST",
       body: JSON.stringify({ name, quota_per_day: quotaPerDay }),
     });
+  }
+
+  listTokens(): Promise<TokenOut[]> {
+    return this.request<TokenOut[]>("/v1/staff/tokens");
+  }
+
+  revokeToken(tokenId: string): Promise<TokenOut> {
+    return this.request<TokenOut>(`/v1/staff/tokens/${encodeURIComponent(tokenId)}`, { method: "DELETE" });
   }
 
   recrawlSource(sourceId: string, opts: { failedOnly?: boolean } = {}): Promise<JobOut> {

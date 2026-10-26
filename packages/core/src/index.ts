@@ -47,6 +47,7 @@ export {
   type MeOut,
   type UserGrantOut,
   type TokenMinted,
+  type TokenOut,
   type SourceDetailOut,
   type SourceScopeIn,
   type PurgeOut,
