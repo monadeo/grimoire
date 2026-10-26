@@ -20,6 +20,7 @@ const BOOL_FLAGS = new Set([
   "debug",
   "no-launch-browser",
   "failed",
+  "reissue",
 ]);
 
 export function parseArgs(

@@ -100,6 +100,7 @@ These need a staff account.
 | `grimoire staff grant <subject> --name "..." [--staff on\|off]` | Grant access, and optionally make the account staff |
 | `grimoire staff revoke <subject>` | Revoke access |
 | `grimoire staff token <name> --quota <per-day>` | Mint a machine token, shown once, with the commands its holder runs to set it up |
+| `grimoire staff users <name> --reissue` | Replace that live token: mint a new one with the same name and quota, revoke the old one, and print the new one with its setup commands |
 | `grimoire staff revoke-token <id>` | Revoke a machine token |
 
 `--markdown on` makes a source use the markdown its own site publishes (the "Copy page"

@@ -75,6 +75,16 @@ export function describeToken(t: TokenOut): string {
   return `mt:${t.id}  ${state}  ${t.is_staff ? "staff" : "token"}  ${t.name}  ${t.quota_per_day}/day  ${t.created_at.slice(0, 10)}`;
 }
 
+/** The one live token `--reissue` replaces, or why there is none to pick. */
+export function reissueTarget(tokens: TokenOut[], ref: string): TokenOut | string {
+  const live = tokens.filter((t) => !t.revoked_at);
+  if (live.length === 0) return `no live token named ${ref}`;
+  if (live.length > 1) return `${live.length} live tokens named ${ref}; reissue one by its id:\n${live.map(describeToken).join("\n")}`;
+  // A reissued token is minted without staff membership.
+  if (live[0].is_staff) return `${ref} is a staff token; mint a new one and grant it instead`;
+  return live[0];
+}
+
 export function tokenSetup(token: string): string {
   return [
     "  npm install -g @monadeo.com/grimoire-cli",

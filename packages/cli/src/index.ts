@@ -19,10 +19,11 @@ import {
   type SourceScopeIn,
   type SourcePin,
   type SourceSelector,
+  type TokenMinted,
 } from "@monadeo.com/grimoire-core";
 import { parseArgs, requirePositional, requireFlagOneOf, intFlag, UsageError, type ParsedArgs } from "./args.js";
 import { COMMAND_FLAGS, HELP, VERSION } from "./help.js";
-import { printResults, printCompact, printTimings, describeError, describeToken, tokenSetup, EXIT } from "./output.js";
+import { printResults, printCompact, printTimings, describeError, describeToken, reissueTarget, tokenSetup, EXIT } from "./output.js";
 import { runSetup } from "./commands/setup.js";
 import { runInit } from "./commands/init.js";
 import { runConfig } from "./commands/config.js";
@@ -395,16 +396,12 @@ async function main(argv: string[]): Promise<number> {
       }
       case "staff": {
         const usage =
-          'Usage: grimoire staff queue [--json] | approve <job_id> | reject <job_id> --reason "..." | users [<name>] [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject> | token <name> --quota <per-day> | revoke-token <id> | jobs [--source <s>] [--state <st>] [--kind <k>] [--limit n] | workers [--json] | cancel <job_id> | urls <s> [--state st] [--limit n] [--offset n] | create <url> --product <p> (--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]) | upload <s> <page-url> <file.html> | source <s> [--watch] [--include p]... [--exclude p]... [--status active|disabled] [--markdown on|off] [--selector css|none] [--executor worker|queue] [--rate-delay s] [--sitemap url|none] [--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]] | recrawl <s> [--failed] | index <s> [--priority 0-10] | drop-version <product> <version> | purge <s> --yes';
+          'Usage: grimoire staff queue [--json] | approve <job_id> | reject <job_id> --reason "..." | users [<name>] [--reissue] [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject> | token <name> --quota <per-day> | revoke-token <id> | jobs [--source <s>] [--state <st>] [--kind <k>] [--limit n] | workers [--json] | cancel <job_id> | urls <s> [--state st] [--limit n] [--offset n] | create <url> --product <p> (--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]) | upload <s> <page-url> <file.html> | source <s> [--watch] [--include p]... [--exclude p]... [--status active|disabled] [--markdown on|off] [--selector css|none] [--executor worker|queue] [--rate-delay s] [--sitemap url|none] [--rolling|--fixed v|--npm p|--pypi p|--github o/r [--tag-pattern re]] | recrawl <s> [--failed] | index <s> [--priority 0-10] | drop-version <product> <version> | purge <s> --yes';
         const [action, jobId] = args.positionals;
         if (action === "token") {
           const quota = intFlag(args, "quota", { min: 1, max: 1_000_000 });
           if (!jobId || quota === undefined) throw new UsageError(usage);
-          const minted = await client.mintToken(jobId, quota);
-          // The plain token is shown exactly once; the server keeps only its hash.
-          process.stderr.write(`token ${minted.id}  ${minted.name}  quota ${minted.quota_per_day}/day — shown once, store it now\n`);
-          process.stderr.write(`setup for its holder:\n${tokenSetup(minted.token)}\n`);
-          process.stdout.write(`${minted.token}\n`);
+          printMinted(await client.mintToken(jobId, quota));
           return EXIT.ok;
         }
         if (action === "create") {
@@ -546,6 +543,21 @@ async function main(argv: string[]): Promise<number> {
             process.stderr.write(`no account or token named ${jobId}\n`);
             return EXIT.notFound;
           }
+          if (args.bools.has("reissue")) {
+            if (!jobId) throw new UsageError(usage);
+            const target = reissueTarget(tokens, jobId);
+            if (typeof target === "string") {
+              process.stderr.write(`${target}\n`);
+              return EXIT.apiError;
+            }
+            // Mint before revoking: a failure in between leaves two live
+            // tokens, never a holder with none.
+            const minted = await client.mintToken(target.name, target.quota_per_day);
+            await client.revokeToken(target.id);
+            process.stderr.write(`revoked mt:${target.id}\n`);
+            printMinted(minted);
+            return EXIT.ok;
+          }
           if (json) process.stdout.write(JSON.stringify({ users, tokens }, null, 2) + "\n");
           else {
             for (const u of users) process.stdout.write(`${u.subject}  ${u.status}  ${u.is_staff ? "staff" : "user"}  ${u.name}  by ${u.granted_by}\n`);
@@ -613,6 +625,13 @@ async function main(argv: string[]): Promise<number> {
     }
     throw err;
   }
+}
+
+// The plain token is shown exactly once; the server keeps only its hash.
+function printMinted(minted: TokenMinted): void {
+  process.stderr.write(`token ${minted.id}  ${minted.name}  quota ${minted.quota_per_day}/day — shown once, store it now\n`);
+  process.stderr.write(`setup for its holder:\n${tokenSetup(minted.token)}\n`);
+  process.stdout.write(`${minted.token}\n`);
 }
 
 const TERMINAL_STATES = ["accepted", "done", "rejected", "failed", "pending_review"];

@@ -22,7 +22,7 @@ export const HELP = `grimoire ${VERSION} — documentation retrieval for AI agen
                         [--include <pattern>]... [--exclude <pattern>]... [--watch]
   grimoire jobs <job_id> [--watch]
   grimoire staff queue [--json] | approve <job_id> | reject <job_id> --reason "..."
-  grimoire staff users [<name>] [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject>
+  grimoire staff users [<name>] [--reissue] [--json] | grant <subject> --name "..." [--staff on|off] | revoke <subject>
   grimoire staff token <name> --quota <per-day> | revoke-token <id>
   grimoire staff jobs [--source <product|id>] [--state <state>] [--kind <kind>] [--limit 50] [--json]
   grimoire staff workers [--json]
@@ -58,5 +58,5 @@ export const COMMAND_FLAGS: Record<string, readonly string[]> = {
   report: ["verdict", "note"],
   ingest: ["product", "rolling", "fixed", "npm", "pypi", "github", "tag-pattern", "include", "exclude", "watch"],
   jobs: ["watch"],
-  staff: ["reason", "name", "quota", "json", "source", "state", "kind", "limit", "offset", "include", "exclude", "status", "markdown", "selector", "executor", "rate-delay", "sitemap", "yes", "watch", "failed", "priority", "rolling", "fixed", "npm", "pypi", "github", "tag-pattern", "staff", "product"],
+  staff: ["reason", "name", "quota", "json", "source", "state", "kind", "limit", "offset", "include", "exclude", "status", "markdown", "selector", "executor", "rate-delay", "sitemap", "yes", "watch", "failed", "priority", "rolling", "fixed", "npm", "pypi", "github", "tag-pattern", "staff", "product", "reissue"],
 };
