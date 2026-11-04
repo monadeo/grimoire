@@ -1,6 +1,6 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { configDir } from "./auth.js";
 
 export interface SourcePin {
   source: string;
@@ -26,7 +26,7 @@ export interface ProjectConfig {
 export const DEFAULT_API_BASE = "https://cli.grimoire.monadeo.com";
 
 export function globalConfigPath(): string {
-  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "grimoire", "config.json");
+  return join(configDir(), "config.json");
 }
 
 // Malformed config must never crash a consumer (the MCP server constructs a client

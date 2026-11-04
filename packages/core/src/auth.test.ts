@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { get as httpGet } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { browserLogin, fetchAuthConfig, gotrueToken, pasteLogin, readSession } from "./auth.js";
+import { browserLogin, configDir, fetchAuthConfig, gotrueToken, pasteLogin, readSession } from "./auth.js";
 import { ApiError } from "./errors.js";
 
 let dir: string;
@@ -18,6 +18,22 @@ afterEach(() => {
   delete process.env.XDG_CONFIG_HOME;
   rmSync(dir, { recursive: true, force: true });
   vi.unstubAllGlobals();
+});
+
+describe("configDir", () => {
+  it("falls back to ~/.config when XDG_CONFIG_HOME is empty or relative, never the working folder", () => {
+    const home = process.env.HOME;
+    process.env.HOME = dir;
+    try {
+      expect(configDir()).toBe(join(dir, "grimoire"));
+      for (const unusable of ["", "relative/config"]) {
+        process.env.XDG_CONFIG_HOME = unusable;
+        expect(configDir()).toBe(join(dir, ".config", "grimoire"));
+      }
+    } finally {
+      process.env.HOME = home;
+    }
+  });
 });
 
 const CONFIG = {

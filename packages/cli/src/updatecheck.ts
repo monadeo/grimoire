@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { configDir } from "@monadeo.com/grimoire-core";
 
 const REGISTRY_URL = "https://registry.npmjs.org/@monadeo.com%2Fgrimoire-cli";
 const DEFAULT_INTERVAL_HOURS = 24;
@@ -12,7 +12,7 @@ interface UpdateState {
 }
 
 function statePath(): string {
-  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "grimoire", "update-check.json");
+  return join(configDir(), "update-check.json");
 }
 
 function readState(): UpdateState {

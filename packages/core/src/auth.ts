@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { ApiError } from "./errors.js";
 import { fetchWithTimeout } from "./http.js";
 
@@ -10,8 +10,12 @@ import { fetchWithTimeout } from "./http.js";
 // keychain ACLs are per binary, so every agent runtime spawning the MCP server
 // re-prompted the user — gcloud and Codex accept the same file-based model.
 // A machine token via GRIMOIRE_AUTH_TOKEN overrides interactive auth (CI only).
+// The XDG Base Directory spec: an unset or empty XDG_CONFIG_HOME means
+// ~/.config, and a relative one is invalid. Taken as is, an empty one put the
+// token and config in whatever folder the CLI ran from.
 export function configDir(): string {
-  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "grimoire");
+  const xdg = process.env.XDG_CONFIG_HOME;
+  return join(xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".config"), "grimoire");
 }
 
 function credentialsPath(): string {
