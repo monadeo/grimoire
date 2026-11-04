@@ -1,8 +1,8 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SKILL_TEXT, applyLinks, installSkillFile, planLinks, skillDir } from "./skill.js";
+import { SKILL_TEXT, applyLinks, installSkillFile, offerSkillLinks, planLinks, skillDir } from "./skill.js";
 
 let home: string;
 
@@ -21,6 +21,7 @@ describe("installSkillFile", () => {
     expect(installSkillFile()).toBe("written");
     expect(readFileSync(join(skillDir(), "SKILL.md"), "utf8")).toBe(SKILL_TEXT);
     expect(installSkillFile()).toBe("unchanged");
+    expect(readdirSync(skillDir())).toEqual(["SKILL.md"]);
   });
 
   it("replaces a stale copy", () => {
@@ -39,7 +40,17 @@ describe("planLinks", () => {
     mkdirSync(join(home, ".claude"));
     expect(planLinks(home)).toEqual([{ agent: "claude-code", path: join(home, ".claude", "skills", "grimoire"), state: "missing" }]);
     mkdirSync(join(home, ".codex"));
-    expect(planLinks(home).map((e) => e.agent)).toEqual(["claude-code", "codex"]);
+    expect(planLinks(home).map((e) => e.agent)).toEqual(["claude-code", "Agent Skills (Codex, Pi, …)"]);
+  });
+
+  it("links the shared Agent Skills folder for Pi or a bare ~/.agents, and no agent's own folder", () => {
+    mkdirSync(join(home, ".pi"));
+    expect(planLinks(home)).toEqual([
+      { agent: "Agent Skills (Codex, Pi, …)", path: join(home, ".agents", "skills", "grimoire"), state: "missing" },
+    ]);
+    rmSync(join(home, ".pi"), { recursive: true });
+    mkdirSync(join(home, ".agents"));
+    expect(planLinks(home).map((e) => e.path)).toEqual([join(home, ".agents", "skills", "grimoire")]);
   });
 
   it("recognises a link to the skill folder", () => {
@@ -88,5 +99,20 @@ describe("applyLinks", () => {
     symlinkSync(skillDir(), path, "dir");
     applyLinks(planLinks(home));
     expect(existsSync(join(path, "SKILL.md"))).toBe(true);
+  });
+});
+
+describe("offerSkillLinks", () => {
+  it("refreshes a stale skill when an agent runs the CLI without a terminal", async () => {
+    mkdirSync(skillDir(), { recursive: true });
+    writeFileSync(join(skillDir(), "SKILL.md"), "from the previous release");
+    const tty = process.stdin.isTTY;
+    process.stdin.isTTY = false;
+    try {
+      await offerSkillLinks();
+    } finally {
+      process.stdin.isTTY = tty;
+    }
+    expect(readFileSync(join(skillDir(), "SKILL.md"), "utf8")).toBe(SKILL_TEXT);
   });
 });

@@ -1,24 +1,48 @@
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { EXIT } from "../output.js";
 
 const BREW_CMD = ["brew", "upgrade", "monadeo/tap/grimoire"];
-const NPM_CMD = ["npm", "install", "-g", "@monadeo.com/grimoire-cli"];
+const NPM_ARGS = ["install", "-g", "@monadeo.com/grimoire-cli"];
 
-// The running binary's real location tells us who installed it: Homebrew keeps
-// everything under a Cellar/homebrew prefix, npm under a lib/node_modules
-// global prefix. Anything else (pnpm dlx, npx cache, a repo checkout) is not
-// ours to upgrade — print the choices instead of guessing.
-export function detectInstallKind(binPath: string): "brew" | "npm" | undefined {
-  let real: string;
+export type InstallKind = "brew" | "npm";
+
+// Windows paths come back with backslashes; compare with forward slashes.
+function slashes(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
+// Who installed the running binary. npm's own global folder is the npm
+// install; the Homebrew formula installs with npm too, so its files also sit
+// under a lib/node_modules, but inside Homebrew's Cellar and never under npm's
+// global folder. A version manager (mise, Volta) or a checkout is neither.
+export function installKindOf(realPath: string, npmRoot: string | undefined): InstallKind | undefined {
+  const path = slashes(realPath);
+  if (npmRoot && path.startsWith(slashes(npmRoot).replace(/\/?$/, "/"))) return "npm";
+  if (/\/Cellar\/grimoire\//.test(path)) return "brew";
+  return undefined;
+}
+
+export function detectInstallKind(binPath: string, npmRoot: string | undefined): InstallKind | undefined {
   try {
-    real = realpathSync(binPath);
+    return installKindOf(realpathSync(binPath), npmRoot === undefined ? undefined : realpathSync(npmRoot));
   } catch {
     return undefined;
   }
-  if (/homebrew|\/Cellar\//i.test(real)) return "brew";
-  if (/\/lib\/node_modules\//.test(real)) return "npm";
-  return undefined;
+}
+
+// npm is a .cmd script on Windows, which Node runs only through cmd.exe.
+function runNpm(args: string[], capture: boolean): SpawnSyncReturns<string> {
+  const options = { encoding: "utf8" as const, stdio: capture ? ("pipe" as const) : ("inherit" as const) };
+  return process.platform === "win32"
+    ? spawnSync("cmd.exe", ["/c", "npm", ...args], options)
+    : spawnSync("npm", args, options);
+}
+
+function npmGlobalRoot(): string | undefined {
+  const result = runNpm(["root", "-g"], true);
+  const root = result.status === 0 ? result.stdout.trim() : "";
+  return root || undefined;
 }
 
 // `brew upgrade` reads the LOCAL tap clone — without pulling it first, brew
@@ -34,17 +58,21 @@ function refreshTap(): void {
 }
 
 export function runUpdate(): number {
-  const kind = detectInstallKind(process.argv[1] ?? "");
+  const kind = detectInstallKind(process.argv[1] ?? "", npmGlobalRoot());
   if (!kind) {
+    // Each command is named by its tool: npm run against a copy that mise or
+    // Volta keeps installs a second, unmanaged one.
     process.stderr.write(
-      `Could not detect how grimoire was installed. Update with one of:\n  ${BREW_CMD.join(" ")}\n  ${NPM_CMD.join(" ")}\n`,
+      "Could not tell how grimoire was installed; update it with the tool that installed it:\n" +
+        `  Homebrew: ${BREW_CMD.join(" ")}\n` +
+        `  npm:      npm ${NPM_ARGS.join(" ")}\n` +
+        "  mise:     mise upgrade npm:@monadeo.com/grimoire-cli\n",
     );
     return EXIT.apiError;
   }
   if (kind === "brew") refreshTap();
-  const cmd = kind === "brew" ? BREW_CMD : NPM_CMD;
-  process.stdout.write(`${cmd.join(" ")}\n`);
-  const result = spawnSync(cmd[0], cmd.slice(1), { stdio: "inherit" });
+  process.stdout.write(`${kind === "brew" ? BREW_CMD.join(" ") : ["npm", ...NPM_ARGS].join(" ")}\n`);
+  const result = kind === "brew" ? spawnSync(BREW_CMD[0], BREW_CMD.slice(1), { stdio: "inherit" }) : runNpm(NPM_ARGS, false);
   if (result.error) {
     process.stderr.write(`update failed: ${result.error.message}\n`);
     return EXIT.apiError;

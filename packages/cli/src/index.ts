@@ -630,7 +630,7 @@ async function main(argv: string[]): Promise<number> {
 // The plain token is shown exactly once; the server keeps only its hash.
 function printMinted(minted: TokenMinted): void {
   process.stderr.write(`token ${minted.id}  ${minted.name}  quota ${minted.quota_per_day}/day — shown once, store it now\n`);
-  process.stderr.write(`setup for its holder:\n${tokenSetup(minted.token)}\n`);
+  process.stderr.write(`setup for its holder:\n${tokenSetup()}\n`);
   process.stdout.write(`${minted.token}\n`);
 }
 

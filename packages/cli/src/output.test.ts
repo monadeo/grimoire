@@ -45,9 +45,11 @@ describe("machine tokens", () => {
   });
 
   it("gives the holder every command between install and a working search", () => {
-    const setup = tokenSetup("mt_abc");
+    const setup = tokenSetup();
     expect(setup).toContain("npm install -g @monadeo.com/grimoire-cli");
-    expect(setup).toContain("grimoire config auth-token mt_abc");
+    // Pasted at a hidden prompt, never typed into the shell history.
+    expect(setup).toContain("grimoire config auth-token ");
+    expect(setup).not.toContain("mt_");
     expect(setup).toContain("grimoire setup claude-code");
   });
 });

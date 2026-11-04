@@ -8,6 +8,8 @@ import {
   clearMachineToken,
   type GlobalConfig,
 } from "@monadeo.com/grimoire-core";
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
 import { UsageError, type ParsedArgs } from "../args.js";
 import { EXIT } from "../output.js";
 
@@ -70,7 +72,32 @@ const USAGE =
   [...Object.keys(CONFIG_KEYS), AUTH_TOKEN_KEY].join(", ") +
   ")";
 
-export function runConfig(args: ParsedArgs): number {
+// A token typed on the command line stays in the shell history. In a
+// terminal the CLI asks for it without echoing; --stdin reads it from a pipe.
+async function askHidden(question: string): Promise<string | undefined> {
+  process.stderr.write(question);
+  const discard = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const rl = createInterface({ input: process.stdin, output: discard, terminal: true });
+  const cancel = new AbortController();
+  rl.on("SIGINT", () => cancel.abort());
+  try {
+    return await rl.question("", { signal: cancel.signal });
+  } catch {
+    return undefined;
+  } finally {
+    rl.close();
+    process.stderr.write("\n");
+  }
+}
+
+async function readStdin(): Promise<string> {
+  process.stdin.setEncoding("utf8");
+  let text = "";
+  for await (const chunk of process.stdin) text += chunk;
+  return text;
+}
+
+export async function runConfig(args: ParsedArgs): Promise<number> {
   const [key, value] = args.positionals;
   if (key === undefined) {
     const resolved = loadGlobalConfig();
@@ -90,15 +117,26 @@ export function runConfig(args: ParsedArgs): number {
       process.stdout.write(`${AUTH_TOKEN_KEY} unset\n`);
       return EXIT.ok;
     }
-    if (value === undefined) {
-      // Never echo the secret — report presence only.
-      process.stdout.write(`${readMachineToken() ? "(set)" : "(unset)"}\n`);
-      return EXIT.ok;
+    let token: string | undefined = value;
+    if (args.bools.has("stdin")) {
+      token = await readStdin();
+    } else if (value === undefined) {
+      if (!process.stdin.isTTY) {
+        // Never echo the secret — report presence only.
+        process.stdout.write(`${readMachineToken() ? "(set)" : "(unset)"}\n`);
+        return EXIT.ok;
+      }
+      token = await askHidden("Paste the machine token (it is not shown): ");
+      if (token === undefined) {
+        process.stderr.write("left as is\n");
+        return EXIT.ok;
+      }
     }
-    if (!MACHINE_TOKEN_RE.test(value)) {
+    token = (token ?? "").trim();
+    if (!MACHINE_TOKEN_RE.test(token)) {
       throw new UsageError("auth-token must be a machine token starting with mt_");
     }
-    storeMachineToken(value);
+    storeMachineToken(token);
     process.stdout.write(`${AUTH_TOKEN_KEY} set\n`);
     return EXIT.ok;
   }

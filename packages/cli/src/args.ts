@@ -21,6 +21,7 @@ const BOOL_FLAGS = new Set([
   "no-launch-browser",
   "failed",
   "reissue",
+  "stdin",
 ]);
 
 export function parseArgs(

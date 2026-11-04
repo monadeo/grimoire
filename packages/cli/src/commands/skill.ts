@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -24,29 +24,34 @@ export function installSkillFile(): "written" | "unchanged" {
   const path = join(skillDir(), "SKILL.md");
   if (existsSync(path) && readFileSync(path, "utf8") === SKILL_TEXT) return "unchanged";
   mkdirSync(skillDir(), { recursive: true });
-  writeFileSync(path, SKILL_TEXT);
+  // Agents run the CLI in parallel; a rename never shows them half a file.
+  const partial = `${path}.${process.pid}.tmp`;
+  writeFileSync(partial, SKILL_TEXT);
+  renameSync(partial, path);
   return "written";
 }
 
 interface AgentSkillHome {
   agent: string;
-  /** The agent is installed when this directory exists. */
-  marker: (home: string) => string;
+  /** An agent that reads this folder is installed when one of these exists. */
+  markers: (home: string) => string[];
   /** Where the agent reads personal skills; the link is created here. */
   link: (home: string) => string;
 }
 
 // Skill folders per the agents' documentation: Claude Code reads
-// ~/.claude/skills/<name>, Codex reads ~/.agents/skills/<name>.
+// ~/.claude/skills/<name>; Codex, Pi and the other Agent Skills tools read
+// ~/.agents/skills/<name>. Pi also reads ~/.pi/agent/skills and warns when two
+// folders hold the same name, so the skill goes in the shared folder only.
 const AGENTS: readonly AgentSkillHome[] = [
   {
     agent: "claude-code",
-    marker: (home) => join(home, ".claude"),
+    markers: (home) => [join(home, ".claude")],
     link: (home) => join(home, ".claude", "skills", "grimoire"),
   },
   {
-    agent: "codex",
-    marker: (home) => join(home, ".codex"),
+    agent: "Agent Skills (Codex, Pi, …)",
+    markers: (home) => [join(home, ".agents"), join(home, ".codex"), join(home, ".pi")],
     link: (home) => join(home, ".agents", "skills", "grimoire"),
   },
 ];
@@ -78,7 +83,7 @@ function linkState(path: string, target: string): LinkState {
 
 export function planLinks(home: string = homedir()): LinkPlan[] {
   const target = skillDir();
-  return AGENTS.filter((a) => existsSync(a.marker(home))).map((a) => ({
+  return AGENTS.filter((a) => a.markers(home).some((marker) => existsSync(marker))).map((a) => ({
     agent: a.agent,
     path: a.link(home),
     state: linkState(a.link(home), target),
@@ -91,7 +96,9 @@ export function applyLinks(plan: readonly LinkPlan[]): void {
     if (entry.state === "linked") continue;
     if (entry.state === "occupied") rmSync(entry.path, { recursive: true, force: true });
     mkdirSync(dirname(entry.path), { recursive: true });
-    symlinkSync(target, entry.path, "dir");
+    // A Windows directory symlink needs administrator rights or Developer
+    // Mode; a junction needs neither. The type is ignored elsewhere.
+    symlinkSync(target, entry.path, process.platform === "win32" ? "junction" : "dir");
   }
 }
 
@@ -131,7 +138,7 @@ export async function runUpdateSkill(): Promise<number> {
   const plan = planLinks();
   const pending = plan.filter((e) => e.state !== "linked");
   if (plan.length === 0) {
-    process.stderr.write("no agent found (looked for ~/.claude and ~/.codex); nothing to link\n");
+    process.stderr.write("no agent found (looked for ~/.claude, ~/.agents, ~/.codex and ~/.pi); nothing to link\n");
     return EXIT.ok;
   }
   for (const entry of plan.filter((e) => e.state === "linked")) {
@@ -152,12 +159,18 @@ export async function runUpdateSkill(): Promise<number> {
   return EXIT.ok;
 }
 
-// After an ordinary command in a terminal: keep our copy current without
-// asking, and ask once before touching another tool's folder. Non-interactive
-// runs (agents, CI) never see this.
+// After an ordinary command: keep our copy current without asking, also when
+// an agent runs the CLI, since agents read this file after an upgrade. Ask
+// once, in a terminal only, before touching another tool's folder.
 export async function offerSkillLinks(): Promise<void> {
+  try {
+    installSkillFile();
+  } catch (err) {
+    // The command itself succeeded; a read-only config folder must not fail it.
+    process.stderr.write(`could not refresh the grimoire skill: ${err instanceof Error ? err.message : String(err)}\n`);
+    return;
+  }
   if (!interactive()) return;
-  installSkillFile();
   if (loadGlobalConfig().skillLinks === "off") return;
   const pending = planLinks().filter((e) => e.state !== "linked");
   if (pending.length === 0) return;

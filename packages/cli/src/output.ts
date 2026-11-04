@@ -85,10 +85,12 @@ export function reissueTarget(tokens: TokenOut[], ref: string): TokenOut | strin
   return live[0];
 }
 
-export function tokenSetup(token: string): string {
+// The holder pastes the token at a hidden prompt, so it stays out of their
+// shell history.
+export function tokenSetup(): string {
   return [
     "  npm install -g @monadeo.com/grimoire-cli",
-    `  grimoire config auth-token ${token}`,
+    "  grimoire config auth-token   # paste the token when asked",
     "  grimoire setup claude-code   # or cursor, windsurf, codex",
     "  grimoire whoami",
   ].join("\n");

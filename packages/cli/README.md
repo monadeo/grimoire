@@ -50,14 +50,17 @@ Ask your administrator, quoting the subject that `grimoire login` prints.
 | `grimoire setup <claude-code\|cursor\|windsurf\|codex>` | Wire the MCP server into an agent |
 | `grimoire init` | Write a project `.grimoire.json` with default sources |
 | `grimoire config [<key>] [<value>] [--unset]` | Read or change client config: `api-url`, `update-check-hours`, `reranker`, `skill-links`, `auth-token`. With no `reranker` set, the server picks its default |
+| `grimoire config auth-token [--stdin]` | Store a machine token: in a terminal it asks for the token without showing it; `--stdin` reads it from a pipe. Either way it stays out of the shell history |
 | `grimoire mcp [--http]` | Print the command that starts the MCP server; the server itself is `@monadeo.com/grimoire-mcp` |
-| `grimoire update` | Update the client in place. Once a day the CLI checks for a newer version and prints a yellow notice on stderr in a terminal; `NO_COLOR` makes it plain |
+| `grimoire update` | Update the client in place, with Homebrew or npm, whichever installed it. A copy kept by mise, Volta or another tool is left to that tool, and the command names it. Once a day the CLI checks for a newer version and prints a yellow notice on stderr in a terminal; `NO_COLOR` makes it plain |
 | `grimoire update skill` | Refresh the skill file and link it into the agents installed here |
 
 The CLI ships a skill, a `SKILL.md` that tells an agent when and how to call `grimoire`.
 The file lives at `~/.config/grimoire/skills/grimoire/SKILL.md` and is refreshed on every
-run, so it always matches the installed client. Agents read it through a symlink:
-`~/.claude/skills/grimoire` for Claude Code, `~/.agents/skills/grimoire` for Codex. The
+run, agents' runs included, so it always matches the installed client. Agents read it
+through a link (a junction on Windows): `~/.claude/skills/grimoire` for Claude Code, and
+`~/.agents/skills/grimoire` for Codex, Pi and the other Agent Skills tools, created when
+`~/.agents`, `~/.codex` or `~/.pi` exists. The
 first time the CLI runs in a terminal it names the links it would create and asks; a no
 is remembered as `skill-links off`. `grimoire setup` and `grimoire update skill` ask
 again. Agents calling the CLI without a terminal are never asked.

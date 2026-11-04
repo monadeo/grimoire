@@ -21,6 +21,20 @@ grimoire login                           # browser single sign-on (PKCE)
 grimoire setup claude-code               # wire the MCP server and the skill into your agent
 ```
 
+With [mise](https://mise.jdx.dev), approve the package first: mise refuses npm packages
+with fewer than 1,000 weekly downloads unless the tool sets `allow_low_downloads`. In
+`~/.config/mise/config.toml`:
+
+```toml
+[tools]
+"npm:@monadeo.com/grimoire-cli" = { version = "latest", allow_low_downloads = true }
+```
+
+Then `mise install`, and `mise upgrade npm:@monadeo.com/grimoire-cli` to update.
+
+With a machine token instead of a login, run `grimoire config auth-token` and paste the
+token when asked; it is not shown and stays out of the shell history.
+
 ## Packages
 
 | Package | What |
