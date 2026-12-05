@@ -1,6 +1,6 @@
 {
   "name": "grimoire-clients",
-  "version": "0.19.18",
+  "version": "0.19.19",
   "private": true,
   "packageManager": "pnpm@11.8.0",
   "engines": {
