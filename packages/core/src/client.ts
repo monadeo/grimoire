@@ -45,10 +45,13 @@ const CODES: Record<number, string> = {
   429: "quota_exceeded",
 };
 
+const EXPIRY_MARGIN_MS = 60_000;
+
 export class GrimoireClient {
   private readonly baseUrl: string;
   private readonly machineToken?: string;
   private cachedAccessToken?: { token: string; expiresAt: number };
+  private rejectedAccessToken?: string;
   private refreshInFlight?: Promise<string>;
 
   constructor(opts: ClientOptions = {}) {
@@ -58,7 +61,7 @@ export class GrimoireClient {
 
   private async bearer(): Promise<string> {
     if (this.machineToken) return this.machineToken;
-    if (this.cachedAccessToken && this.cachedAccessToken.expiresAt > Date.now() + 60_000) {
+    if (this.cachedAccessToken && this.cachedAccessToken.expiresAt > Date.now() + EXPIRY_MARGIN_MS) {
       return this.cachedAccessToken.token;
     }
     this.refreshInFlight ??= this.refreshAccessToken().finally(() => {
@@ -68,10 +71,21 @@ export class GrimoireClient {
   }
 
   // Exchange the stored refresh token for a fresh access token. GoTrue rotates
-  // refresh tokens, so the new one replaces the stored one every time.
+  // refresh tokens, so the new one replaces the stored one every time. An
+  // access token another process stored, still valid and not the one the API
+  // just refused, is used instead: each refresh it saves is one rotation less.
   private async refreshAccessToken(): Promise<string> {
     const session = readSession();
     if (!session) throw new ApiError(401, "not_logged_in", "Run `grimoire login`");
+    if (
+      session.access_token !== undefined &&
+      session.access_expires_at !== undefined &&
+      session.access_token !== this.rejectedAccessToken &&
+      session.access_expires_at > Date.now() + EXPIRY_MARGIN_MS
+    ) {
+      this.cachedAccessToken = { token: session.access_token, expiresAt: session.access_expires_at };
+      return session.access_token;
+    }
     let tokens;
     try {
       tokens = await gotrueToken(session.supabase_url, session.supabase_anon_key, "refresh_token", {
@@ -81,11 +95,14 @@ export class GrimoireClient {
       if (err instanceof ApiError) throw new ApiError(err.status, "refresh_failed", "Run `grimoire login`");
       throw err;
     }
-    storeSession({ ...session, refresh_token: tokens.refresh_token });
-    this.cachedAccessToken = {
-      token: tokens.access_token,
-      expiresAt: Date.now() + tokens.expires_in * 1000,
-    };
+    const expiresAt = Date.now() + tokens.expires_in * 1000;
+    storeSession({
+      ...session,
+      refresh_token: tokens.refresh_token,
+      access_token: tokens.access_token,
+      access_expires_at: expiresAt,
+    });
+    this.cachedAccessToken = { token: tokens.access_token, expiresAt };
     return tokens.access_token;
   }
 
@@ -120,6 +137,7 @@ export class GrimoireClient {
     // A 401 despite a locally-unexpired access token means it was revoked
     // server-side: force one refresh and retry exactly once.
     if (res.status === 401 && auth && !this.machineToken) {
+      this.rejectedAccessToken = this.cachedAccessToken?.token;
       this.cachedAccessToken = undefined;
       res = await this.send(path, init, auth);
     }

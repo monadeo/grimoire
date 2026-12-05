@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
@@ -23,17 +23,27 @@ function credentialsPath(): string {
 }
 
 // The refresh token alone cannot be exchanged: GoTrue needs the project URL and
-// its anon key, so the login stores all three together.
+// its anon key, so the login stores all three together. The last access token
+// is stored too: GoTrue rotates the refresh token on every refresh, and many
+// CLI processes started in parallel, each refreshing, can revoke the session.
+// With the access token on disk, they refresh once per expiry instead.
 export interface StoredSession {
   refresh_token: string;
   supabase_url: string;
   supabase_anon_key: string;
+  access_token?: string;
+  /** Epoch milliseconds. */
+  access_expires_at?: number;
 }
 
+// Written whole and renamed into place: parallel processes read this file on
+// every call, and a half-written copy would read as logged out.
 export function storeSession(session: StoredSession): void {
   const path = credentialsPath();
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(path, JSON.stringify(session) + "\n", { mode: 0o600 });
+  const partial = `${path}.${process.pid}.tmp`;
+  writeFileSync(partial, JSON.stringify(session) + "\n", { mode: 0o600 });
+  renameSync(partial, path);
 }
 
 export function readSession(): StoredSession | undefined {
@@ -45,11 +55,20 @@ export function readSession(): StoredSession | undefined {
       typeof parsed.supabase_url === "string" &&
       typeof parsed.supabase_anon_key === "string"
     ) {
-      return {
+      const session: StoredSession = {
         refresh_token: parsed.refresh_token,
         supabase_url: parsed.supabase_url,
         supabase_anon_key: parsed.supabase_anon_key,
       };
+      if (
+        typeof parsed.access_token === "string" &&
+        parsed.access_token !== "" &&
+        typeof parsed.access_expires_at === "number"
+      ) {
+        session.access_token = parsed.access_token;
+        session.access_expires_at = parsed.access_expires_at;
+      }
+      return session;
     }
     return undefined;
   } catch {
